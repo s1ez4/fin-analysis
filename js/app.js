@@ -406,26 +406,557 @@ function updNalog(){
 innIn.addEventListener('input',()=>{ state.inn=innIn.value; updNalog(); save(); });
 document.getElementById('company').addEventListener('input',updNalog);
 
-/* ===================== Старт ===================== */
-setupStudy();
-state=load();
-document.getElementById('company').value=state.company||'';
-innIn.value=state.inn||''; updNalog();
-document.getElementById('revChart').checked = state.revChart!==false;
-refreshAll();
-showPane(location.hash==='#study'?'study':location.hash==='#fr' ? 'fr' : (()=>{ try{ return localStorage.getItem('fua-pane'); }catch(e){ return null; } })());
-(async()=>{
-  if(!window.claude||!window.claude.use) { renderThumbs(); return; }
-  try{ downloadsNs=await window.claude.use('downloads'); }catch(e){}
-  try{ sampleFn=await window.claude.use('sample'); if(sampleFn){ const lim=await sampleFn.limits(); imagesOk=!!(lim&&lim.images); } }catch(e){ sampleFn=null; }
-  if(!downloadsNs){ ['dlXlsx','dlDocx','dlTpl'].forEach(id=>document.getElementById(id).title='Скачивание доступно в Claude'); }
-  document.querySelectorAll('.ai-only').forEach(b=>b.hidden=!sampleFn);
-  renderThumbs();
-})();
-
+// ГИР БО, КНД 0710099, выгрузки 24.12.2026. Суммы в тыс. руб., со знаками форм.
+const FNS_STUDY={
+ "1651000010": {
+  "id": 6746921,
+  "start": {
+   "start1100": 282961266,
+   "start1200": 77233752,
+   "start1210": 17499350,
+   "start1230": 23900452,
+   "start1250": 10866765,
+   "start1300": 216551144,
+   "start1500": 29503491,
+   "start1600": 360195018,
+   "mat2023": 123518484,
+   "long2023": 2122902.5,
+   "mat2024": 151424627,
+   "long2024": 1524870.5,
+   "mat2025": 141685716,
+   "long2025": 1594324
+  },
+  "long": [
+   2578882,
+   1666923,
+   1382818,
+   1805830
+  ],
+  "rows": {
+   "1100": [
+    329517409,
+    411955823,
+    508636118
+   ],
+   "1110": [
+    3510087,
+    3718060,
+    3870602
+   ],
+   "1150": [
+    299118203,
+    364067997,
+    447732708
+   ],
+   "1155": [
+    0,
+    47202,
+    63208
+   ],
+   "1170": [
+    3804730,
+    4292483,
+    3211748
+   ],
+   "1180": [
+    5610138,
+    8591779,
+    14390515
+   ],
+   "1190": [
+    17474251,
+    31238302,
+    39367337
+   ],
+   "1200": [
+    95229460,
+    113723996,
+    106764327
+   ],
+   "1210": [
+    26775411,
+    28318560,
+    21307827
+   ],
+   "1215": [
+    194464,
+    252450,
+    1198256
+   ],
+   "1220": [
+    1490613,
+    227576,
+    406933
+   ],
+   "1230": [
+    62462027,
+    74491661,
+    57265198
+   ],
+   "1240": [
+    142333,
+    250821,
+    888764
+   ],
+   "1250": [
+    2649852,
+    4911971,
+    21861286
+   ],
+   "1260": [
+    1514760,
+    5270957,
+    3836063
+   ],
+   "1300": [
+    236467020,
+    262847317,
+    276493513
+   ],
+   "1310": [
+    1830240,
+    1830240,
+    1830240
+   ],
+   "1340": [
+    5226597,
+    5106493,
+    5008830
+   ],
+   "1360": [
+    112445,
+    112445,
+    112445
+   ],
+   "1370": [
+    229297738,
+    255798139,
+    269541998
+   ],
+   "1400": [
+    48143382,
+    84283608,
+    129565260
+   ],
+   "1410": [
+    33430000,
+    62925000,
+    94481296
+   ],
+   "1420": [
+    14301430,
+    20946898,
+    34635202
+   ],
+   "1430": [
+    47048,
+    30593,
+    70008
+   ],
+   "1450": [
+    364904,
+    381117,
+    378754
+   ],
+   "1500": [
+    140136467,
+    178548894,
+    209341672
+   ],
+   "1510": [
+    104461803,
+    127666628,
+    117103705
+   ],
+   "1520": [
+    33122688,
+    48422470,
+    89833524
+   ],
+   "1540": [
+    2551976,
+    2459796,
+    2404443
+   ],
+   "1600": [
+    424746869,
+    525679819,
+    615400445
+   ],
+   "1700": [
+    424746869,
+    525679819,
+    615400445
+   ],
+   "2100": [
+    72824599,
+    65449009,
+    40178700
+   ],
+   "2110": [
+    227462896,
+    258758808,
+    244337510
+   ],
+   "2120": [
+    -154638297,
+    -193309799,
+    -204158810
+   ],
+   "2200": [
+    56983721,
+    56674374,
+    31561837
+   ],
+   "2210": [
+    -6026428,
+    -4857098,
+    -4628868
+   ],
+   "2220": [
+    -9814450,
+    -3917537,
+    -3987995
+   ],
+   "2300": [
+    30539476,
+    43160446,
+    26079951
+   ],
+   "2310": [
+    364259,
+    12122,
+    43088
+   ],
+   "2320": [
+    1628463,
+    828008,
+    1735222
+   ],
+   "2330": [
+    -960365,
+    -5283784,
+    -17857478
+   ],
+   "2340": [
+    7121134,
+    3482528,
+    21291847
+   ],
+   "2350": [
+    -34597736,
+    -12552802,
+    -10694565
+   ],
+   "2400": [
+    22566606,
+    31761201,
+    19008798
+   ],
+   "2410": [
+    -6827435,
+    -11413695,
+    -6926023
+   ],
+   "2411": [
+    -8796158,
+    -7749868,
+    0
+   ],
+   "2412": [
+    1968723,
+    -3663827,
+    -6926023
+   ],
+   "2460": [
+    -1145435,
+    14450,
+    -145130
+   ]
+  }
+ },
+ "2632082033": {
+  "id": 5712471,
+  "start": {
+   "start1100": 11400819,
+   "start1200": 12550851,
+   "start1210": 1293866,
+   "start1230": 3711274,
+   "start1250": 6302861,
+   "start1300": -24925888,
+   "start1500": 34149017,
+   "start1600": 23951670,
+   "mat2023": 20310764,
+   "long2023": 60661,
+   "mat2024": 29669424,
+   "long2024": 6945,
+   "mat2025": 35373672,
+   "long2025": 328548.5
+  },
+  "long": [
+   121294,
+   28,
+   13862,
+   643235
+  ],
+  "rows": {
+   "1100": [
+    11416338,
+    13689067,
+    17775889
+   ],
+   "1110": [
+    48265,
+    250004,
+    227087
+   ],
+   "1150": [
+    11127755,
+    13386585,
+    16868077
+   ],
+   "1160": [
+    141,
+    38245,
+    37120
+   ],
+   "1170": [
+    298,
+    371,
+    370
+   ],
+   "1190": [
+    239879,
+    13862,
+    643235
+   ],
+   "1200": [
+    16793712,
+    17906776,
+    19386624
+   ],
+   "1210": [
+    1702955,
+    2838944,
+    2251256
+   ],
+   "1215": [
+    2670,
+    3127,
+    1244
+   ],
+   "1220": [
+    343934,
+    741276,
+    497295
+   ],
+   "1230": [
+    6484116,
+    6325714,
+    9883780
+   ],
+   "1250": [
+    7086817,
+    6327950,
+    5398722
+   ],
+   "1260": [
+    1173220,
+    1669765,
+    1354327
+   ],
+   "1300": [
+    -776454,
+    -4117558,
+    -3002352
+   ],
+   "1310": [
+    4075007,
+    5078027,
+    6082520
+   ],
+   "1350": [
+    87233497,
+    100092215,
+    112969818
+   ],
+   "1360": [
+    159732,
+    159732,
+    159732
+   ],
+   "1370": [
+    -92244690,
+    -109447532,
+    -122214422
+   ],
+   "1400": [
+    5379847,
+    8577999,
+    12458543
+   ],
+   "1410": [
+    0,
+    0,
+    780601
+   ],
+   "1420": [
+    1070994,
+    1462291,
+    1694920
+   ],
+   "1450": [
+    4308853,
+    7115708,
+    9983022
+   ],
+   "1500": [
+    23606657,
+    27135402,
+    27706322
+   ],
+   "1510": [
+    1102090,
+    1244212,
+    494887
+   ],
+   "1520": [
+    18679198,
+    21837114,
+    21152455
+   ],
+   "1530": [
+    593250,
+    250156,
+    229760
+   ],
+   "1540": [
+    3230342,
+    3802059,
+    5828411
+   ],
+   "1550": [
+    1777,
+    1861,
+    809
+   ],
+   "1600": [
+    28210050,
+    31595843,
+    37162513
+   ],
+   "1700": [
+    28210050,
+    31595843,
+    37162513
+   ],
+   "2100": [
+    7094337,
+    1712031,
+    3513961
+   ],
+   "2110": [
+    48501107,
+    54371202,
+    73573529
+   ],
+   "2120": [
+    -41406770,
+    -52659171,
+    -70059568
+   ],
+   "2200": [
+    -4808967,
+    -6953266,
+    -5692105
+   ],
+   "2210": [
+    -11876374,
+    -8643750,
+    -9183096
+   ],
+   "2220": [
+    -26930,
+    -21547,
+    -22970
+   ],
+   "2300": [
+    -12482642,
+    -16738305,
+    -12545213
+   ],
+   "2310": [
+    6,
+    22,
+    18
+   ],
+   "2320": [
+    542391,
+    952543,
+    620902
+   ],
+   "2330": [
+    -1590163,
+    -316253,
+    -355439
+   ],
+   "2340": [
+    14671445,
+    8549257,
+    8827325
+   ],
+   "2350": [
+    -21297354,
+    -18970608,
+    -15945914
+   ],
+   "2400": [
+    -11837008,
+    -17093201,
+    -12766890
+   ],
+   "2410": [
+    63063,
+    -353302,
+    -232629
+   ],
+   "2412": [
+    63063,
+    -353302,
+    -232629
+   ],
+   "2460": [
+    582571,
+    -1594,
+    10952
+   ]
+  }
+ }
+};
+function officialExample(){
+ const years=state.years,ex=EXAMPLES.find(e=>e.company===state.company);
+ const same=ex&&String(years)===String(ex.years)&&Object.keys({...ex.values,...state.values}).every(c=>years.every((_,i)=>(ex.values[c]?.[i]??0)===(state.values[c]?.[i]??0)));
+ return same?FNS_STUDY[ex.inn]:null;
+}
+function studyReport(fin,custom={}){
+ const original=state,db=officialExample();
+ try{
+  if(db){
+   state=clone(original);
+   for(const c of INPUT_CODES){
+    const row=db.rows[c]||[0,0,0];
+    state.values[c]=row.map(x=>['2120','2210','2220','2330','2350','2411','2412'].includes(String(c))?-x:x);
+   }
+   for(const c of ['1100','1200','1300','1400','1500','1600','1700','2100','2200','2300','2400']){
+    if(db.rows[c].some((x,i)=>v(c,i)!==x))throw Error('Проверка ГИР БО: строка '+c);
+   }
+  }
+  return studyContent(fin,{...db?.start,...custom},db);
+ }finally{state=original}
+}
 
 // Учебные отчёты. Используем те же значения и формулы, что в редакторе.
-function studyReport(fin, extra={}){
+function studyContent(fin, extra,db){
  const years=state.years, last=years.length-1, co=state.company, ex=EXAMPLES.find(e=>e.company===co);
  const series=f=>years.map((_,i)=>f(i)), line=c=>series(i=>v(String(c),i)), pairsText=f=>years.slice(1).map((_,k)=>f(k+1)).join(' ');
  const f=x=>Number.isFinite(x)?fmtNum(x,Number.isInteger(x)?0:2):'н/д';
@@ -434,11 +965,11 @@ function studyReport(fin, extra={}){
  const diff=(a,i)=>a[i]==null||a[i-1]==null?null:a[i]-a[i-1];
  const ratio=(a,b,k=1)=>series(i=>div(a[i]==null?null:a[i]*k,b[i]));
  const avg=c=>series(i=>{let a=i?v(c,i-1):extra['start'+c],b=v(c,i);return a==null||b==null?null:(a+b)/2});
- const src=ex?'https://bo.nalog.gov.ru/search?query='+ex.inn:'';
+ const src=ex?'https://bo.nalog.gov.ru/organizations-card/'+FNS_STUDY[ex.inn].id:'';
  let out='<h2>'+ (fin?'Анализ финансовых результатов':'Анализ активов и эффективности их использования')+'</h2>'+h(co+' · '+years[0]+'–'+years[last]+' гг.');
- const same=ex&&String(years)===String(ex.years)&&Object.keys({...ex.values,...state.values}).every(c=>years.every((_,i)=>(ex.values[c]?.[i]??0)===(state.values[c]?.[i]??0)));
+ const same=!!db;
  const source=same?'Годовая бухгалтерская отчётность '+co+' (ИНН '+ex.inn+'), РСБУ. Баланс (0710001) на 31.12.2023, 31.12.2024 и 31.12.2025 взят из отчётности за 2025 год. Отчёт о финансовых результатах (0710002) за 2025 и 2024 годы взят из комплекта за 2025 год, за 2023 год — из сравнительной графы комплекта за 2024 год. '+(ex===EXAMPLE_RSK?'Баланс и финансовые результаты за 2025 год приведены на с. 10–12 комплекта с заключением «Б1 – Аудит». Для 2024 года взяты перегруппированные расходы из отчёта за 2025 год.':''):'Показатели введены или изменены пользователем. Перед сдачей сверьте их с оригиналами форм 0710001 и 0710002.';
- out+=p(source)+(src?'<a target="_blank" rel="noopener" href="'+src+'">ГИР БО ФНС России · найти отчётность по ИНН '+ex.inn+'</a>':'')+p('Суммы приведены в тыс. руб. Изменения рассчитаны по неокруглённым данным. «н/д» означает, что для расчёта недостаточно данных или знаменатель равен нулю.');
+ out+=p(source)+(src?'<a target="_blank" rel="noopener" href="'+src+'">ГИР БО ФНС России · карточка организации · ИНН '+ex.inn+'</a>':'')+p('Суммы приведены в тыс. руб. Изменения рассчитаны по неокруглённым данным. «н/д» означает, что для расчёта недостаточно данных или знаменатель равен нулю.');
  function grid(title,rows,delta=true){
   let head=['Показатель',...years,...(delta?years.slice(1).map((y,i)=>'Δ '+y+'/'+years[i]):[])];
   return '<figure class="tbl"><figcaption>'+esc(title)+'</figcaption><div class="scroll"><table><tr>'+head.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr>'+rows.map(([name,a])=>'<tr><td class="name">'+esc(name)+'</td>'+[...a,...(delta?years.slice(1).map((_,k)=>diff(a,k+1)):[])].map(x=>'<td class="num">'+f(x)+'</td>').join('')+'</tr>').join('')+'</table></div></figure>';
@@ -453,6 +984,11 @@ function studyReport(fin, extra={}){
  function existing(id,num,title){
   const t=tables.find(x=>x.id===id);
   return h('Таблица '+num+' — '+title)+'<div class="scroll">'+tableHTML(t)+'</div>'+p(TABLE_FORMULAS[id]||'')+p(autoConclusion(id).replace(new RegExp('таблиц([а-я]*) '+t.num.replace('.','[.]')+'(?![0-9])','gi'),'таблиц$1 '+num));
+ }
+ if(db){
+  out+=p('Источник — ГИР БО ФНС России, форма по КНД 0710099, выгрузка 24.12.2026. В карточке выберите год → «Скачать таблицей или текстом» → «Выбрать все» → «Скачать архив». Сводные строки баланса и прибыли проверены по Excel. Остатки на 31.12.2022 взяты из третьей графы баланса за 2024 год.');
+  out+=p(ex===EXAMPLE_RSK?'В выгрузке ФНС значения по строкам 1310 и 1350 учитывают капитал до регистрации. Отдельно строка 1311 не прибавляется. Итог по строке 1300 совпадает с аудированной формой. Статья «Прочее» в электронной выгрузке 2025 года имеет код 2420, в пояснениях на с. 51 и в модели — 2460.':'Права пользования активами выделены в модели под условным кодом 1155. В файле ФНС это отдельная строка без кода.');
+  if(Object.keys(db.start).some(k=>extra[k]!==db.start[k]))out+=p('Внимание. Дополнительные показатели изменены пользователем. В приложении приведены исходные значения ФНС.');
  }
  if(!extra.start1600)out+=p('Для средних величин за '+years[0]+' год необходимы остатки на 31.12.'+(Number(years[0])-1)+'. Недоступные коэффициенты обозначены прочерком или «н/д».');
  if(!fin){
@@ -480,6 +1016,10 @@ function studyReport(fin, extra={}){
   const mats=years.map(y=>extra['mat'+y]??null),mo=ratio(rev,mats);
   const items=[['Оборотные активы',avg(1200)],['Запасы',avg(1210)],['Дебиторская задолженность',avg(1230)],['Денежные средства',avg(1250)]];
   const long=years.map(y=>extra['long'+y]??null);
+  if(db){
+    const short=avg(1230);short[0]=(extra.start1230==null?null:(extra.start1230-db.long[0]+v('1230',0))/2);
+    items[2][1]=series(i=>short[i]==null||long[i]==null?null:short[i]+long[i]);
+  }
   items.push(['ДЗ свыше 12 месяцев',long],['ДЗ до 12 месяцев',series(i=>long[i]==null||items[2][1][i]==null?null:items[2][1][i]-long[i])]);
   out+=grid('Таблица 2.8 — Исходные данные для анализа эффективности, тыс. руб.',[['Выручка',rev],['Прибыль до налогообложения',pre],['Прибыль от продаж',sales],['Материальные затраты',mats],['Чистая прибыль',net],...items.map(([n,a])=>[n+' (средняя величина)',a])]);
   out+=p('Средняя величина равна полусумме остатков на начало и конец года. Динамика выручки по данным таблицы 2.8. '+compare(rev,'тыс. руб.'));
@@ -527,8 +1067,35 @@ function studyReport(fin, extra={}){
  }
  out+=h('Приложение. Исходная бухгалтерская отчётность')+p(source)+(src?p(src):'')+p('Выписка из форм в тыс. руб. Расходы в расчётной модели отражены положительными величинами, убытки — со знаком минус. Итоги разделов рассчитаны по строкам. Дополнительные значения из полей задания вводятся пользователем.');
  for(const [key,name] of [['asset','0710001 · Актив'],['liab','0710001 · Пассив'],['pl','0710002 · Отчёт о финансовых результатах']])out+=grid(name,LINES[key].filter(l=>l.c).map(l=>[l.c+' · '+l.n,line(l.c)]),false);
+ if(db){
+  out+=h('Сверка с выгрузкой ФНС')+grid('Итоги по формам ФНС, тыс. руб.',[1100,1200,1300,1400,1500,1600,1700,2110,2200,2300,2400].map(c=>[c+' · '+BYCODE[c].n,db.rows[c]]),false);
+  out+=p('Файлы из архивов ГИР БО — 0710099_'+ex.inn+'_2024_000_20261224.xlsx и 0710099_'+ex.inn+'_2025_000_20261224.xlsx. Пояснения в PDF входят в те же комплекты.');
+  out+=h('Пояснения и начальные остатки')+p('На 31.12.2022, тыс. руб. — '+Object.entries(db.start).filter(([k])=>k.startsWith('start')).map(([k,x])=>k.slice(5)+' = '+f(x)).join(', ')+'.');
+  out+=grid('Данные пояснений, тыс. руб.',[['Долгосрочная ДЗ на конец года',db.long.slice(1)],['Краткосрочная ДЗ на конец года',db.rows[1230]],['Материальные затраты',years.map(y=>db.start['mat'+y])]],false);
+  out+=p('На 31.12.2022 долгосрочная ДЗ составляла '+f(db.long[0])+' тыс. руб. В форме за 2024 год она входит в строку 1230 за 2022 год, поэтому для расчёта краткосрочной части её вычли. В пересчитанных данных за 2023–2025 годы долгосрочная часть отражена в составе строки 1190. Для оборачиваемости всей ДЗ обе части сложены.');
+  out+=p(ex===EXAMPLE_RSK?'Пояснения за 2025 год, с. 43 и 56 (разделы 10.1 и 18.2). За 2024 год — страницы 62 и 77 файла с аудиторским заключением. Материалоотдача рассчитана по материальным затратам в себестоимости без коммерческих расходов. В 2024 году по новому представлению они составили 29 669 424 тыс. руб. вместо 24 385 126 тыс. руб. Сравнение с 2023 годом ограничено перегруппировкой расходов.':'Пояснения за 2025 год, с. 24, 27 и 33 (разделы 3.1, 5 и 12). За 2024 год — страницы 37 и 45 файла PDF. Краткосрочная ДЗ приведена за вычетом резерва. Материальные затраты взяты из расходов по обычным видам деятельности.');
+ }
  return out;
 }
+
+setupStudy();
+
+state=load();
+document.getElementById('company').value=state.company||'';
+innIn.value=state.inn||''; updNalog();
+document.getElementById('revChart').checked = state.revChart!==false;
+refreshAll();
+showPane(location.hash==='#study'?'study':location.hash==='#fr' ? 'fr' : (()=>{ try{ return localStorage.getItem('fua-pane'); }catch(e){ return null; } })());
+(async()=>{
+  if(!window.claude||!window.claude.use) { renderThumbs(); return; }
+  try{ downloadsNs=await window.claude.use('downloads'); }catch(e){}
+  try{ sampleFn=await window.claude.use('sample'); if(sampleFn){ const lim=await sampleFn.limits(); imagesOk=!!(lim&&lim.images); } }catch(e){ sampleFn=null; }
+  if(!downloadsNs){ ['dlXlsx','dlDocx','dlTpl'].forEach(id=>document.getElementById(id).title='Скачивание доступно в Claude'); }
+  document.querySelectorAll('.ai-only').forEach(b=>b.hidden=!sampleFn);
+  renderThumbs();
+})();
+
+
 
 function setupStudy(){
  document.getElementById('mainTabs').insertAdjacentHTML('beforeend','<button role="tab" data-pane="study" aria-selected="false">Задания</button>');
@@ -536,7 +1103,7 @@ function setupStudy(){
  <section class="step" data-pane="study" id="study" hidden>
  <div class="row"><div class="tabs"><button id="sAssets" aria-pressed="true">1. Активы</button><button id="sProfit" aria-pressed="false">2. Финансовые результаты</button></div>
  <button class="btn" id="sPrint">Печать / PDF</button></div>
- <details><summary>Дополнительные данные из отчётности</summary><p>Введите суммы в тыс. руб. Поля можно оставить пустыми. Начальные остатки берутся из баланса на конец предыдущего года, затраты и сроки погашения задолженности — из пояснений к отчётности. Значения сохраняются в этом браузере.</p><div id="sFields"></div></details>
+ <details><summary>Остатки и пояснения ФНС · проверить данные</summary><p>Для исходных примеров суммы загружены из ГИР БО в тыс. руб. Поля можно оставить пустыми. Начальные остатки берутся из баланса на конец предыдущего года, затраты и сроки погашения задолженности — из пояснений к отчётности. Значения сохраняются в этом браузере.</p><div id="sFields"></div></details>
  <article id="studyText"></article></section>
  <style>
  #mainTabs{flex-wrap:wrap} #study .tabs{flex-wrap:wrap} #study .tabs [aria-pressed=true]{background:#17665f;color:white}
@@ -564,8 +1131,8 @@ function renderStudy(){
  const fin=by('sProfit').getAttribute('aria-pressed')==='true', years=state.years;
  const fields=[1100,1200,1600,1300,1500,1210,1230,1250].map(c=>['start'+c,'На 31.12.'+(Number(years[0])-1)+' · стр. '+c]);
  if(!fin)for(const y of years)fields.push(['mat'+y,'Материальные затраты · '+y],['long'+y,'Средняя ДЗ свыше года · '+y]);
- const key='study-v1-'+JSON.stringify([state.company,years]);
- let extra={};try{extra=JSON.parse(localStorage.getItem(key))||{}}catch{}
+ const key=(officialExample()?'study-fns-':'study-v1-')+JSON.stringify([state.company,years]);
+ let extra={...officialExample()?.start};try{Object.assign(extra,JSON.parse(localStorage.getItem(key))||{})}catch{}
  by('sFields').innerHTML=fields.map(([k,n])=>'<label>'+esc(n)+'<input type="number" step="any" data-extra="'+esc(k)+'" value="'+esc(extra[k]??'')+'"></label>').join('');
  const draw=()=>{by('studyText').innerHTML=studyReport(fin,extra)};
  by('sFields').oninput=e=>{const el=e.target;if(!el.dataset.extra)return;extra[el.dataset.extra]=Number.isFinite(el.valueAsNumber)?el.valueAsNumber:null;try{localStorage.setItem(key,JSON.stringify(extra))}catch{}draw()};
