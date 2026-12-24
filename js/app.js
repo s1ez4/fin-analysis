@@ -59,6 +59,7 @@ function renderOut(){
   drawCharts();
   renderFR();
   renderStudy();
+  renderProfitIndicators();
 }
 // Единая шапка: компания и выбранные годы (видна на обеих вкладках)
 function renderCtx(){
@@ -70,7 +71,7 @@ function renderCtx(){
 /* ===================== Вкладки: «Анализ отчетности» / «Анализ финансовых результатов» ===================== */
 function showPane(p){
   if (p==='study') p='assets'; // совместимость со старой вкладкой
-  if (!['main','fr','assets','profit-study'].includes(p)) p='main';
+  if (!['main','fr','assets','profit-study','profit-indicators'].includes(p)) p='main';
   const isStudy=p==='assets'||p==='profit-study';
   document.querySelectorAll('[data-pane]').forEach(el=>{
     if (el.closest('#mainTabs')) el.setAttribute('aria-selected', el.dataset.pane===p);
@@ -79,7 +80,7 @@ function showPane(p){
   });
   try{ localStorage.setItem('fua-pane', p); }catch(e){}
   // графики Chart.js не рисуются в скрытом блоке — перерисовываем при открытии вкладки
-  if (p==='main') drawCharts(); else if(isStudy)renderStudy(); else drawFrCharts();
+  if (p==='main') drawCharts(); else if(isStudy)renderStudy(); else if(p==='profit-indicators')renderProfitIndicators(); else drawFrCharts();
 }
 document.getElementById('mainTabs').addEventListener('click',e=>{
   const b=e.target.closest('button[data-pane]'); if(!b) return;
@@ -1084,6 +1085,7 @@ function studyContent(fin, extra,db){
 }
 
 setupStudy();
+setupProfitIndicators();
 
 state=load();
 document.getElementById('company').value=state.company||'';
@@ -1091,7 +1093,7 @@ innIn.value=state.inn||''; updNalog();
 document.getElementById('revChart').checked = state.revChart!==false;
 refreshAll();
 const initialPane=location.hash.slice(1);
-showPane(['main','fr','study','assets','profit-study'].includes(initialPane)?initialPane:(()=>{ try{ return localStorage.getItem('fua-pane'); }catch(e){ return null; } })());
+showPane(['main','fr','study','assets','profit-study','profit-indicators'].includes(initialPane)?initialPane:(()=>{ try{ return localStorage.getItem('fua-pane'); }catch(e){ return null; } })());
 (async()=>{
   if(!window.claude||!window.claude.use) { renderThumbs(); return; }
   try{ downloadsNs=await window.claude.use('downloads'); }catch(e){}
@@ -1142,4 +1144,110 @@ function renderStudy(){
  const draw=()=>{by('studyText').innerHTML=studyReport(fin,extra)};
  by('sFields').oninput=e=>{const el=e.target;if(!el.dataset.extra)return;extra[el.dataset.extra]=Number.isFinite(el.valueAsNumber)?el.valueAsNumber:null;try{localStorage.setItem(key,JSON.stringify(extra))}catch{}draw()};
  draw();
+}
+
+
+/* Показатели прибыли по методичке: официальная годовая отчётность и пояснения ГИР БО. */
+function profitIndicators(inn){
+ const db=FNS_STUDY[inn];
+ // Чистый результат по раскрытым статьям продажи/выбытия, тыс. руб.
+ // НКНХ: пояснения 2024 §15 с.39; 2025 §13 с.34.
+ // РСК: пояснения 2024 §18.5 с.60; 2025 §18.5 с.57.
+ const property=inn==='1651000010' ? [
+  [259449,1285786-1117544,2867391-2360265],
+  [8218-173287,1320258-1396217,99798-123227],
+  [30867-23609,2601693-3123543,0]
+ ] : [
+  [22367,3471079,null],
+  [7604-78030,3928900,null],
+  [-42174-4036,4900941,null]
+ ];
+ return [0,1,2].map(i=>{
+  const r=c=>db.rows[c]?.[i]??0;
+  const revenue=r(2110),cost=-r(2120),gross=revenue-cost,commercial=-r(2210),admin=-r(2220),ukr=commercial+admin;
+  const op=gross-ukr,fd=r(2310)+r(2320),fr=-r(2330),dp=r(2340),rp=-r(2350);
+  const [os,other,invest]=property[i], prop=os+other+(invest??0);
+  const nonop=fd-fr+dp-rp-prop;
+  const balance=gross+prop+nonop;
+  const pre=op+fd-fr+dp-rp, tax=-r(2410), netFormula=pre-tax, correction=r(2460),net=netFormula+correction;
+  const check=gross===r(2100)&&op===r(2200)&&pre===r(2300)&&net===r(2400)&&balance-ukr===pre;
+  return {revenue,cost,gross,commercial,admin,ukr,op,fd,fr,dp,rp,os,other,invest,prop,nonop,balance,pre,tax,netFormula,correction,net,check};
+ });
+}
+function setupProfitIndicators(){
+ document.getElementById('mainTabs').insertAdjacentHTML('beforeend','<button role="tab" data-pane="profit-indicators" aria-selected="false">Показатели прибыли</button>');
+ document.getElementById('study').insertAdjacentHTML('afterend',`
+ <section class="step" data-pane="profit-indicators" id="profitIndicators" hidden>
+  <div class="row"><button class="btn" id="piPrint">Печать / PDF</button></div>
+  <article id="piText"></article>
+ </section>
+ <style>
+ #piText{line-height:1.55} #piText h2{margin-top:16px} #piText p{max-width:100ch} #piText .scroll{overflow:auto}
+ #piText table{width:100%;border-collapse:collapse;min-width:780px} #piText :is(th,td){padding:9px 10px}
+ #piText th:first-child,#piText td:first-child{text-align:left;white-space:normal;min-width:215px}
+ #piText td:nth-child(2){text-align:left;white-space:normal;min-width:160px} #piText td:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+ #piText tr.pi-result{background:#86999916;font-weight:bold} #piText tr.pi-section td{font-weight:bold;text-align:left;background:#86999926} #piText a{color:#39afa5}
+ @media print{
+ body:has(#profitIndicators:not([hidden])) :is(header,.bar,#profitIndicators>.row,section:not(#profitIndicators)){display:none!important}
+ body:has(#profitIndicators:not([hidden])),#profitIndicators,#profitIndicators *{color:black!important;background:white!important;box-shadow:none!important;max-width:none!important}
+ #profitIndicators{padding:0!important;border:0} #piText{font:11pt/1.35 "Times New Roman"} #piText .scroll{overflow:visible}
+ #piText table{width:100%;min-width:0!important;table-layout:fixed} #piText :is(th,td){min-width:0!important;position:static;border:1px solid #666;padding:3px!important;font:8pt "Times New Roman";white-space:normal!important;overflow-wrap:anywhere}
+ #piText th:first-child{width:30%} #piText th:nth-child(2){width:25%} #piText tr{break-inside:avoid}
+ }
+ </style>`);
+ document.getElementById('piPrint').onclick=()=>window.print();
+}
+function renderProfitIndicators(){
+ const pane=document.getElementById('profitIndicators'); if(!pane||pane.hidden)return;
+ const out=document.getElementById('piText');
+ const ex=EXAMPLES.find(e=>e.company===state.company);
+ if(!ex){out.innerHTML='<h2>Показатели прибыли</h2><p>Выберите одну из двух компаний в шапке для расчёта по официальной годовой отчётности.</p>';return;}
+ const inn=ex.inn, nknh=inn==='1651000010', db=FNS_STUDY[inn], years=[2023,2024,2025], data=profitIndicators(inn);
+ const f=x=>x==null?'н/д':fmtNum(x,0);
+ const rows=[
+ ['section','1. Прибыль от основной деятельности'],
+ ['revenue','Выручка (Врп)','стр. 2110'],
+ ['cost','Себестоимость реализации (Спр)','−стр. 2120'],
+ ['gross','Прибыль от реализации продукции (Прп) / валовая прибыль (ВП)','Врп − Спр = стр. 2100',1],
+ ['commercial','Коммерческие расходы','−стр. 2210'],
+ ['admin','Управленческие расходы','−стр. 2220'],
+ ['ukr','Управленческие и коммерческие расходы (УКР)','2210 и 2220 (расходы)'],
+ ['op','Операционная прибыль (ОП)','ВП − УКР = стр. 2200',1],
+ ['section','2. Реализация имущества и внереализационные операции'],
+ ['os','Результат продажи / выбытия ОС'+(nknh?' и капитальных вложений (с 2024)':' и капитальных вложений (с 2024)'),'Пояснения: доходы − расходы'],
+ ['other',nknh?'Результат продажи прочего имущества / материалов и долгосрочных активов к продаже':'Результат выбытия иных активов (включая векселя)','Пояснения: доходы − расходы'],
+ ...(nknh?[['invest','Результат продажи финансовых вложений','Пояснения: доходы − расходы']]:[]),
+ ['prop','Прибыль от реализации ОС и иного имущества (Прип)','Сумма результатов выбытия выше',1],
+ ['fd','Финансовые доходы (ФД)','2310 + 2320'],
+ ['fr','Финансовые расходы (ФР)','−стр. 2330'],
+ ['dp','Прочие доходы (Дп)','стр. 2340'],
+ ['rp','Прочие расходы (Рп)','−стр. 2350'],
+ ['nonop','Прибыль от внереализационных операций (Пвро)','ФД − ФР + Дп − Рп − Прип',1],
+ ['balance','Балансовая (валовая) прибыль по формуле методички (Пвал)','Прп + Прип + Пвро',1],
+ ['section','3. Прибыль до и после налогообложения'],
+ ['pre','Прибыль до налогообложения (Пнобл по методичке)','ОП + ФД − ФР + Дп − Рп = стр. 2300',1],
+ ['tax','Расход по налогу на прибыль (Н)','−стр. 2410'],
+ ['netFormula','Чистая прибыль по формуле методички (Пч)','Пнобл − Н',1],
+ ['correction','Прочие корректировки чистой прибыли','стр. 2460 / 2420 в выгрузке'],
+ ['net','Чистая прибыль (убыток) по отчётности','Пч + корректировки = стр. 2400',1]
+ ];
+ const body=rows.map(([key,label,formula,em])=>key==='section'?'<tr class="pi-section"><td colspan="5">'+esc(label)+'</td></tr>':'<tr class="'+(em?'pi-result':'')+'"><td>'+esc(label)+'</td><td>'+esc(formula)+'</td>'+data.map(d=>'<td>'+f(d[key])+'</td>').join('')+'</tr>').join('');
+ const a=data[0],b=data[1],c=data[2], change=(x,y)=>x===y?'не изменился':(y>x?'увеличился':'уменьшился')+' на '+f(Math.abs(y-x))+' тыс. руб.';
+ const result=d=>d.net>=0?'прибыль '+f(d.net):'убыток '+f(-d.net);
+ const trend=nknh
+ ? 'Во все три года предприятие получало чистую прибыль. В 2025 г. валовая прибыль снизилась до '+f(c.gross)+' тыс. руб. против '+f(b.gross)+' тыс. руб. в 2024 г. Одновременно финансовые расходы выросли до '+f(c.fr)+' тыс. руб. Это факторы снижения прибыли до налогообложения.'
+ : 'Несмотря на положительную валовую прибыль, предприятие все три года имело операционный и чистый убыток: коммерческие и управленческие расходы превышали валовую прибыль. В 2025 г. операционный убыток сократился по сравнению с 2024 г., однако прибыль от выбытия имущества не компенсировала остальные отрицательные результаты.';
+ const sourcePages=nknh?'Пояснения за 2024 г., раздел 15, с. 39 (PDF с. 46); за 2025 г., раздел 13, с. 34 (PDF с. 41).':'Пояснения за 2024 г., раздел 18.5, с. 60 (PDF с. 78); за 2025 г., раздел 18.5, с. 57 (PDF с. 57; также обозначена как с. 71 комплекта).';
+ out.innerHTML='<h2>Показатели прибыли</h2><p class="lead">'+esc(ex.company)+' · 2023–2025 гг. · тыс. руб. · РСБУ</p>'+
+ '<p>Расчёты выполнены по формулам из методических материалов на основании официальных годовых отчётов и пояснений. Данные этой вкладки фиксированы по выгрузкам ФНС и не изменяются при редактировании исходных таблиц сайта.</p>'+
+ '<figure class="tbl"><figcaption>Таблица — Расчёт показателей прибыли за 2023–2025 гг.</figcaption><div class="scroll"><table><thead><tr><th>Показатель</th><th>Формула / источник</th>'+years.map(y=>'<th>'+y+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div></figure>'+
+ '<h3>Пояснения к расчёту</h3><ol><li>Прп = Врп − Спр. Альтернативный вариант Σ(Цᵢ − Сᵢ) × Qᵢ не применён: отчётность не раскрывает цену, себестоимость и объём реализации каждого вида продукции одновременно.</li>'+
+ '<li>Прип = цена продажи − остаточная стоимость − расходы на реализацию. В пояснениях результат выбытия основных и иных активов раскрыт частично в свёрнутом виде: использованы опубликованные чистые результаты (а не условные цены или остаточные стоимости). '+(nknh?'Финансовые вложения включены как иное имущество; в 2025 г. в строке продажи финансовых вложений стоят прочерки.':'В строку иных активов входят векселя; отдельных значений их выбытия не раскрыто.')+' За 2024 г. использованы сопоставимые данные отчётности 2025 г.; детализация за 2023 г. — из отчётности 2024 г.</li>'+
+ '<li>Пвро — расчётный остаток прочего и финансового результата без Прип, чтобы исключить двойной счёт. Это аналитическая группировка, а не самостоятельная строка формы.</li>'+
+ '<li>Термин «балансовая (валовая) прибыль» на слайде отличается от современной формы отчётности. Пвал по методичке рассчитана с Прп = выручка − себестоимость; после вычета УКР получаем бухгалтерскую прибыль до налогообложения (стр. 2300). Валовая прибыль по РСБУ — отдельно, стр. 2100.</li>'+
+ '<li>Пнобл по формуле на слайде соответствует бухгалтерской прибыли до налогообложения. Фактическая налоговая база требует налоговой декларации и не определяется по форме 2. Н — расход по налогу из стр. 2410 (отрицательное значение означает налоговый доход). Для совпадения с официальной чистой прибылью отдельно учтена прочая корректировка.</li></ol>'+
+ '<h3>Проверка расчётов</h3><p>'+ (data.every(d=>d.check)?'Во всех трёх годах валовая, операционная, доналоговая и итоговая чистая прибыль совпадают с официальными строками 2100, 2200, 2300 и 2400.':'Обнаружено расхождение с контрольными строками.')+'</p>'+
+ '<h3>Вывод</h3><p>За анализируемый период чистый финансовый результат составил: в 2023 г. — '+result(a)+' тыс. руб., в 2024 г. — '+result(b)+' тыс. руб., в 2025 г. — '+result(c)+' тыс. руб. '+trend+' Результат реализации имущества в 2025 г. составил '+f(c.prop)+' тыс. руб., а внереализационных операций — '+f(c.nonop)+' тыс. руб. по принятой методике. Финансовый результат за 2023–2025 гг. '+change(a.net,c.net)+'.</p>'+
+ '<h3>Источники исходных данных</h3><p><a target="_blank" rel="noopener" href="https://bo.nalog.gov.ru/organizations-card/'+db.id+'">ГИР БО ФНС России — '+esc(ex.company)+' (ИНН '+inn+')</a>. Форма КНД 0710099: отчёт о финансовых результатах и пояснения. Выгрузка 24.12.2026. '+sourcePages+'</p>'+
+ '<p>Файлы отчётности: 0710099_'+inn+'_2024_000_20261224.xlsx и 0710099_'+inn+'_2025_000_20261224.xlsx; пояснения PDF в соответствующих архивах. В карточке организации выберите нужный год и скачайте комплект бухгалтерской отчётности. 2026 г. не включён, поскольку годовая отчётность ещё не сформирована.</p>';
 }
