@@ -58,6 +58,7 @@ function renderOut(){
   document.querySelectorAll("#out textarea").forEach(autosize);
   drawCharts();
   renderFR();
+  renderStudy();
 }
 // Единая шапка: компания и выбранные годы (видна на обеих вкладках)
 function renderCtx(){
@@ -68,14 +69,14 @@ function renderCtx(){
 
 /* ===================== Вкладки: «Анализ отчетности» / «Анализ финансовых результатов» ===================== */
 function showPane(p){
-  if (p!=='fr') p='main';
+  if (p!=='fr' && p!=='study') p='main';
   document.querySelectorAll('[data-pane]').forEach(el=>{
     if (el.closest('#mainTabs')) el.setAttribute('aria-selected', el.dataset.pane===p);
     else el.hidden = el.dataset.pane!==p;
   });
   try{ localStorage.setItem('fua-pane', p); }catch(e){}
   // графики Chart.js не рисуются в скрытом блоке — перерисовываем при открытии вкладки
-  if (p==='main') drawCharts(); else drawFrCharts();
+  if (p==='main') drawCharts(); else if(p==='study')renderStudy(); else drawFrCharts();
 }
 document.getElementById('mainTabs').addEventListener('click',e=>{
   const b=e.target.closest('button[data-pane]'); if(!b) return;
@@ -406,12 +407,13 @@ innIn.addEventListener('input',()=>{ state.inn=innIn.value; updNalog(); save(); 
 document.getElementById('company').addEventListener('input',updNalog);
 
 /* ===================== Старт ===================== */
+setupStudy();
 state=load();
 document.getElementById('company').value=state.company||'';
 innIn.value=state.inn||''; updNalog();
 document.getElementById('revChart').checked = state.revChart!==false;
 refreshAll();
-showPane(location.hash==='#fr' ? 'fr' : (()=>{ try{ return localStorage.getItem('fua-pane'); }catch(e){ return null; } })());
+showPane(location.hash==='#study'?'study':location.hash==='#fr' ? 'fr' : (()=>{ try{ return localStorage.getItem('fua-pane'); }catch(e){ return null; } })());
 (async()=>{
   if(!window.claude||!window.claude.use) { renderThumbs(); return; }
   try{ downloadsNs=await window.claude.use('downloads'); }catch(e){}
@@ -420,3 +422,152 @@ showPane(location.hash==='#fr' ? 'fr' : (()=>{ try{ return localStorage.getItem(
   document.querySelectorAll('.ai-only').forEach(b=>b.hidden=!sampleFn);
   renderThumbs();
 })();
+
+
+// Учебные отчёты. Используем те же значения и формулы, что в редакторе.
+function studyReport(fin, extra={}){
+ const years=state.years, last=years.length-1, co=state.company, ex=EXAMPLES.find(e=>e.company===co);
+ const series=f=>years.map((_,i)=>f(i)), line=c=>series(i=>v(String(c),i)), pairsText=f=>years.slice(1).map((_,k)=>f(k+1)).join(' ');
+ const f=x=>Number.isFinite(x)?fmtNum(x,Number.isInteger(x)?0:2):'н/д';
+ const p=s=>'<p>'+esc(s)+'</p>', h=s=>'<h3>'+esc(s)+'</h3>';
+ const change=(x,u='')=>x==null?'нет данных':Math.abs(x)<.005?'без изменений':(x>0?'рост на ':'снижение на ')+f(Math.abs(x))+' '+u;
+ const diff=(a,i)=>a[i]==null||a[i-1]==null?null:a[i]-a[i-1];
+ const ratio=(a,b,k=1)=>series(i=>div(a[i]==null?null:a[i]*k,b[i]));
+ const avg=c=>series(i=>{let a=i?v(c,i-1):extra['start'+c],b=v(c,i);return a==null||b==null?null:(a+b)/2});
+ const src=ex?'https://bo.nalog.gov.ru/search?query='+ex.inn:'';
+ let out='<h2>'+ (fin?'Анализ финансовых результатов':'Анализ активов и эффективности их использования')+'</h2>'+h(co+' · '+years[0]+'–'+years[last]+' гг.');
+ const same=ex&&String(years)===String(ex.years)&&Object.keys({...ex.values,...state.values}).every(c=>years.every((_,i)=>(ex.values[c]?.[i]??0)===(state.values[c]?.[i]??0)));
+ const source=same?'Годовая бухгалтерская отчётность '+co+' (ИНН '+ex.inn+'), РСБУ. Баланс (0710001) на 31.12.2023, 31.12.2024 и 31.12.2025 взят из отчётности за 2025 год. Отчёт о финансовых результатах (0710002) за 2025 и 2024 годы взят из комплекта за 2025 год, за 2023 год — из сравнительной графы комплекта за 2024 год. '+(ex===EXAMPLE_RSK?'Баланс и финансовые результаты за 2025 год приведены на с. 10–12 комплекта с заключением «Б1 – Аудит». Для 2024 года взяты перегруппированные расходы из отчёта за 2025 год.':''):'Показатели введены или изменены пользователем. Перед сдачей сверьте их с оригиналами форм 0710001 и 0710002.';
+ out+=p(source)+(src?'<a target="_blank" rel="noopener" href="'+src+'">ГИР БО ФНС России · найти отчётность по ИНН '+ex.inn+'</a>':'')+p('Суммы приведены в тыс. руб. Изменения рассчитаны по неокруглённым данным. «н/д» означает, что для расчёта недостаточно данных или знаменатель равен нулю.');
+ function grid(title,rows,delta=true){
+  let head=['Показатель',...years,...(delta?years.slice(1).map((y,i)=>'Δ '+y+'/'+years[i]):[])];
+  return '<figure class="tbl"><figcaption>'+esc(title)+'</figcaption><div class="scroll"><table><tr>'+head.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr>'+rows.map(([name,a])=>'<tr><td class="name">'+esc(name)+'</td>'+[...a,...(delta?years.slice(1).map((_,k)=>diff(a,k+1)):[])].map(x=>'<td class="num">'+f(x)+'</td>').join('')+'</tr>').join('')+'</table></div></figure>';
+ }
+ function chart(title,a){
+  const max=Math.max(1,...a.map(x=>Math.abs(x||0)));
+  return '<figure class="studyplot"><figcaption>'+esc(title)+'</figcaption>'+a.map((x,i)=>'<div><span>'+esc(years[i])+'</span><span class="track"><i style="background:'+(x<0?'#d97459':'#279f94')+';width:'+Math.abs(x||0)*50/max+'%;left:'+(x<0?50+x*50/max:50)+'%"></i></span><b>'+f(x)+'</b></div>').join('')+'</figure>';
+ }
+ const rev=line(2110), net=line(2400), sales=line(2200), pre=line(2300);
+ const compare=(a,u)=>pairsText(i=>years[i]+' г. к '+years[i-1]+' г. — '+change(diff(a,i),u)+'.');
+ const tables=buildTables();
+ function existing(id,num,title){
+  const t=tables.find(x=>x.id===id);
+  return h('Таблица '+num+' — '+title)+'<div class="scroll">'+tableHTML(t)+'</div>'+p(TABLE_FORMULAS[id]||'')+p(autoConclusion(id).replace(new RegExp('таблиц([а-я]*) '+t.num.replace('.','[.]')+'(?![0-9])','gi'),'таблиц$1 '+num));
+ }
+ if(!extra.start1600)out+=p('Для средних величин за '+years[0]+' год необходимы остатки на 31.12.'+(Number(years[0])-1)+'. Недоступные коэффициенты обозначены прочерком или «н/д».');
+ if(!fin){
+  if(years.some(y=>extra['mat'+y]==null||extra['long'+y]==null))out+=p('Типовые формы не содержат всех сведений о материальных затратах и сроках погашения задолженности. Для расчёта недостающих показателей таблиц 2.8–2.9 заполните дополнительные данные из пояснений.');
+  out+=h('2.2. Динамика и структура активов');
+  for(const structure of [false,true])for(const code of [1100,1200]){
+   const total=line(code), group=code===1100?'внеоборотных':'оборотных',num=(structure?3:1)+(code===1200?1:0);
+   const rows=BYCODE[code].sum.map(c=>[BYCODE[c].n,line(c)]).filter(r=>r[1].some(Boolean));
+   const a=structure?rows.map(([n,x])=>[n,ratio(x,total,100)]):rows;
+   const title=(structure?'Структура ':'Динамика ')+group+' активов'+(structure?', %':', тыс. руб.');
+   out+=grid('Таблица 2.'+num+' — '+title,[...a,['Итого',structure?ratio(total,total,100):total]]);
+   if(!a.length)continue;
+   const top=(i,byDelta)=>a.slice().sort((r,s)=>byDelta?Math.abs(diff(s[1],i))-Math.abs(diff(r[1],i)):(s[1][i]||0)-(r[1][i]||0))[0];
+   const lead=top(last,false);
+   out+=chart('Рисунок 2.'+num+' — '+(structure?'Доля статьи «'+lead[0]+'», %':title),structure?lead[1]:total);
+   out+=p('По данным таблицы 2.'+num+' и рисунка 2.'+num+' на конец '+years[last]+' года наибольший удельный вес в составе '+group+' активов занимает статья «'+lead[0]+'» ('+f(ratio(rows[a.indexOf(lead)][1],total,100)[last])+' %). '+pairsText(i=>{
+    const [n,x]=top(i,true);
+    return 'В '+years[i]+' году по сравнению с '+years[i-1]+' годом '+(structure?'наиболее заметно изменилась доля статьи':'по общей стоимости '+group+' активов отмечено следующее изменение — '+change(diff(total,i),'тыс. руб.')+' Наибольшее изменение в абсолютном выражении пришлось на статью')+' «'+n+'» ('+change(diff(x,i),structure?'п. п.':'тыс. руб.')+').';
+   }));
+  }
+  out+=h('2.3. Обеспеченность запасов, ликвидность и эффективность использования активов');
+  out+=existing('t210','2.5','Обеспеченность запасов источниками финансирования')+chart('Рисунок 2.5 — Излишек или недостаток общей величины источников, тыс. руб.',series(i=>base(i).dOI));
+  out+=existing('t211','2.6','Группировка активов и пассивов')+chart('Рисунок 2.6 — Покрытие наиболее срочных обязательств, А1 − П1, тыс. руб.',series(i=>base(i).A1-base(i).P1));
+  out+=existing('t28','2.7','Коэффициенты ликвидности')+chart('Рисунок 2.7 — Абсолютная ликвидность',series(i=>LIQ[0][2](base(i))));
+  const mats=years.map(y=>extra['mat'+y]??null),mo=ratio(rev,mats);
+  const items=[['Оборотные активы',avg(1200)],['Запасы',avg(1210)],['Дебиторская задолженность',avg(1230)],['Денежные средства',avg(1250)]];
+  const long=years.map(y=>extra['long'+y]??null);
+  items.push(['ДЗ свыше 12 месяцев',long],['ДЗ до 12 месяцев',series(i=>long[i]==null||items[2][1][i]==null?null:items[2][1][i]-long[i])]);
+  out+=grid('Таблица 2.8 — Исходные данные для анализа эффективности, тыс. руб.',[['Выручка',rev],['Прибыль до налогообложения',pre],['Прибыль от продаж',sales],['Материальные затраты',mats],['Чистая прибыль',net],...items.map(([n,a])=>[n+' (средняя величина)',a])]);
+  out+=p('Средняя величина равна полусумме остатков на начало и конец года. Динамика выручки по данным таблицы 2.8. '+compare(rev,'тыс. руб.'));
+  const turns=items.flatMap(([n,a])=>[[n+', оборотов',ratio(rev,a)],[n+', дней',ratio(a,rev,365)]]);
+  out+=grid('Таблица 2.9 — Эффективность использования оборотных активов',[['Материалоотдача, руб./руб.',mo],...turns,['Рентабельность оборотных активов по чистой прибыли, %',ratio(net,avg(1200),100)]]);
+  out+=p('Материалоотдача равна отношению выручки к материальным затратам. Оборачиваемость равна выручке, делённой на средний остаток. Продолжительность оборота равна 365 дням, делённым на число оборотов.');
+  if(mo.some(Number.isFinite))out+=chart('Рисунок 2.8 — Материалоотдача, руб./руб.',mo)+p(compare(mo,'руб./руб.'));
+  out+=chart('Рисунок 2.9 — Период оборота оборотных активов, дней',turns[1][1]);
+  out+=p(pairsText(i=>{const d=diff(turns[1][1],i);return d==null?'':'В '+years[i]+' году один оборот занял '+f(turns[1][1][i])+' дня. По сравнению с '+years[i-1]+' годом '+(d===0?'срок не изменился.': 'срок '+(d>0?'увеличился':'сократился')+' на '+f(Math.abs(d))+' дня. При том же объёме продаж это '+(d>0?'увеличивает':'снижает')+' потребность в оборотном финансировании.');}));
+  const rent=[['Внеоборотные активы',1100],['Оборотные активы',1200],['Все активы',1600]].map(([n,c])=>[n,ratio(pre,avg(c),100)]);
+  const wc=series(i=>avg(1200)[i]==null||avg(1500)[i]==null?null:avg(1200)[i]-avg(1500)[i]);
+  rent.push(['Чистый оборотный капитал',ratio(pre,wc.map(x=>x>0?x:null),100)]);
+  out+=grid('Таблица 2.10 — Рентабельность по прибыли до налогообложения, % (изменения в п. п.)',rent)+chart('Рисунок 2.10 — Рентабельность совокупных активов, %',rent[2][1]);
+  out+=p('Рентабельность равна прибыли до налогообложения, делённой на среднюю стоимость соответствующих активов, × 100 %. При неположительном среднем чистом оборотном капитале его рентабельность не интерпретируется.');
+  out+=p('По данным таблицы 2.10 в '+years[last]+' году на 100 руб. имущества приходилось '+f(Math.abs(rent[2][1][last]??NaN))+' руб. '+(pre[last]<0?'убытка':'прибыли')+' до налогообложения. '+compare(rent[2][1],'п. п.')+' '+(pre[last]<0?'Доходов не хватило для покрытия расходов. Приоритетом остаётся сокращение убытка от основной деятельности.':'Для оценки отдачи от вложений следует сопоставить прирост прибыли с изменением стоимости основных средств.'));
+ } else {
+  const oldAvg=avgBal; let M;
+  try{
+   avgBal=(c,i)=>{const x=avg(c)[i];return {x,how:x==null?'none':'avg'}};
+   M=frBuild();
+  }finally{avgBal=oldAvg}
+  const section=(idx,num)=>{
+   const t=M.tables[idx];
+   return h('Таблица '+num+' — '+t.title)+'<div class="scroll">'+tableHTML(t)+'</div>'+p(t.formula||'')+(t.notes||[]).map(n=>p(n.replace(/таблицы 4/g,'таблицы 10'))).join('')+p(FR_TC[t.id](M).replace(/(таблиц[а-я]* )([1-7])(?!\d)/gi,(_,a,b)=>a+[4,6,7,10,8,12,13][b-1]));
+  };
+  out+=h('2.2. Динамика и структура прибыли')+M.dataNotes.map(p).join('')+section(0,4)+chart('Рисунок 5 — Чистая прибыль (убыток), тыс. руб.',net);
+  const other=series(i=>pre[i]-sales[i]),tax=line(2410);
+  out+=grid('Таблица 5 — Формирование чистой прибыли, тыс. руб.',[['Прибыль от продаж',sales],['Сальдо прочих операций',other],['Налог на прибыль',tax],['Прочее',line(2460)],['Чистая прибыль',net]]);
+  out+=chart('Рисунок 6 — Доля чистой прибыли в выручке, %',ratio(net,rev,100));
+  out+=p(pairsText(i=>'В '+years[i]+' году по сравнению с '+years[i-1]+' годом изменение результата от продаж составило '+f(diff(sales,i))+' тыс. руб., сальдо прочих операций изменилось на '+f(diff(other,i))+' тыс. руб. В итоге с учётом налога и прочих корректировок чистый финансовый результат '+(diff(net,i)<0?'ухудшился':'улучшился')+' на '+f(Math.abs(diff(net,i)))+' тыс. руб.'));
+  out+=h('2.3. Факторный анализ прибыли')+section(1,6)+section(2,7)+section(4,8)+chart('Рисунок 7 — Прибыль от продаж, тыс. руб.',sales);
+  out+=h('2.4. Анализ рентабельности')+grid('Таблица 9 — Исходные данные для анализа рентабельности, тыс. руб.',[['Средняя стоимость активов',avg(1600)],['Средний собственный капитал',avg(1300)],['Средние оборотные активы',avg(1200)],['Средние внеоборотные активы',avg(1100)],['Прибыль до налогообложения',pre],['Чистая прибыль',net]]);
+  out+=p('Среднегодовая стоимость определяется как полусумма остатков на начало и конец года. Изменение средней стоимости имущества по таблице 9. '+compare(avg(1600),'тыс. руб.'))+section(3,10)+chart('Рисунок 8 — Рентабельность продаж, %',ratio(sales,rev,100));
+  const costs=series(i=>rev[i]-sales[i]);
+  out+=grid('Таблица 11 — Факторы рентабельности продаж',[['Выручка',rev],['Полная себестоимость продаж',costs],['Прибыль от продаж',sales],['Рентабельность продаж, %',ratio(sales,rev,100)]]);
+  out+=p(pairsText(i=>{if(!rev[i]||!rev[i-1])return '';const a=100*costs[i-1]*(1/rev[i-1]-1/rev[i]),b=-100*diff(costs,i)/rev[i];return 'В '+years[i]+' году по сравнению с '+years[i-1]+' годом влияние изменения выручки при прежней величине затрат составило '+f(a)+' п. п., влияние изменения полной себестоимости при новой выручке — '+f(b)+' п. п. В результате рентабельность продаж изменилась на '+f(a+b)+' п. п.'}));
+  out+=section(5,12)+section(6,13);
+  const model=M.tables[5].M;
+  if(model.some(m=>m?.roe!=null))out+=chart('Рисунок 9 — Рентабельность собственного капитала, %',model.map(m=>m?.roe));
+  const effects=series(i=>{const a=model[i-1],b=model[i];if(!a?.roe||b?.roe==null||!a.a||!a.b||!a.c)return null;
+   const x=a.roe*(b.a/a.a-1),y=(a.roe+x)*(b.b/a.b-1),z=(a.roe+x+y)*(b.c/a.c-1);return [x,y,z,x+y+z]});
+  out+=grid('Таблица 14 — Проверка методом относительных разниц, п. п.',['Чистая маржа','Оборачиваемость активов','Финансовый рычаг','Изменение ROE за год'].map((n,j)=>[n,effects.map(a=>a?.[j])]),false);
+  out+=p('Для каждого фактора результат предыдущего шага умножается на относительное изменение фактора. '+pairsText(i=>{const e=effects[i];if(!e)return 'За '+years[i-1]+'–'+years[i]+' гг. разложение невозможно при отсутствии базы сравнения или неположительном среднем собственном капитале.';const j=e.slice(0,3).map(Math.abs).indexOf(Math.max(...e.slice(0,3).map(Math.abs)));return 'В '+years[i]+' году наибольшее влияние оказал фактор «'+['чистая маржа','оборачиваемость активов','финансовый рычаг'][j]+'» ('+f(e[j])+' п. п.). Суммарное изменение ROE составило '+f(e[3])+' п. п.'}));
+  out+=M.concl.map(b=>h(b.h)+b.ps.map(p).join('')).join('');
+ }
+ out+=h('Приложение. Исходная бухгалтерская отчётность')+p(source)+(src?p(src):'')+p('Выписка из форм в тыс. руб. Расходы в расчётной модели отражены положительными величинами, убытки — со знаком минус. Итоги разделов рассчитаны по строкам. Дополнительные значения из полей задания вводятся пользователем.');
+ for(const [key,name] of [['asset','0710001 · Актив'],['liab','0710001 · Пассив'],['pl','0710002 · Отчёт о финансовых результатах']])out+=grid(name,LINES[key].filter(l=>l.c).map(l=>[l.c+' · '+l.n,line(l.c)]),false);
+ return out;
+}
+
+function setupStudy(){
+ document.getElementById('mainTabs').insertAdjacentHTML('beforeend','<button role="tab" data-pane="study" aria-selected="false">Задания</button>');
+ document.getElementById('fr').insertAdjacentHTML('afterend',`
+ <section class="step" data-pane="study" id="study" hidden>
+ <div class="row"><div class="tabs"><button id="sAssets" aria-pressed="true">1. Активы</button><button id="sProfit" aria-pressed="false">2. Финансовые результаты</button></div>
+ <button class="btn" id="sPrint">Печать / PDF</button></div>
+ <details><summary>Дополнительные данные из отчётности</summary><p>Введите суммы в тыс. руб. Поля можно оставить пустыми. Начальные остатки берутся из баланса на конец предыдущего года, затраты и сроки погашения задолженности — из пояснений к отчётности. Значения сохраняются в этом браузере.</p><div id="sFields"></div></details>
+ <article id="studyText"></article></section>
+ <style>
+ #mainTabs{flex-wrap:wrap} #study .tabs{flex-wrap:wrap} #study .tabs [aria-pressed=true]{background:#17665f;color:white}
+ #study details{margin:18px 0} #study summary{cursor:pointer} #sFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px} #sFields input{display:block;width:100%;padding:7px}
+ #studyText{line-height:1.55;overflow-wrap:anywhere} #studyText h3{margin:26px 0 12px} #studyText p{max-width:92ch;margin:12px 0;white-space:pre-line} #studyText a{color:#39afa5} #studyText .scroll{overflow:auto} #studyText td,#studyText th{padding:7px}
+ .studyplot{max-width:760px;margin:20px auto;padding:14px;border:1px solid #87999966;border-radius:10px;break-inside:avoid}
+ .studyplot div{display:grid;grid-template-columns:4em 1fr 10em;align-items:center;font-size:13px;margin:6px 0} .studyplot b{text-align:right}
+ .studyplot .track{height:16px;position:relative;background:linear-gradient(90deg,transparent 49.8%,#899 50%,transparent 50.2%)} .studyplot i{position:absolute;height:100%;print-color-adjust:exact}
+ @media print{
+ body:has(#study:not([hidden])) :is(header,.bar,#study>.row,#study details,section:not(#study)){display:none!important}
+ body:has(#study:not([hidden])),#study,#study *{background-color:white;color:black!important;box-shadow:none!important;max-width:none!important}
+ #study{padding:0!important;border:0} #studyText{font:12pt/1.35 "Times New Roman"} #studyText .scroll{overflow:visible}
+ #studyText table{width:100%;min-width:0!important;table-layout:fixed} #studyText :is(td,th){border:1px solid #666;padding:2px!important;white-space:normal!important;position:static;font:8pt "Times New Roman";overflow-wrap:anywhere} #studyText :is(td,th):first-child{width:23%}
+ #studyText tr{break-inside:avoid} #studyText h3,#studyText figcaption{break-after:avoid}
+ }
+ </style>`);
+ const by=id=>document.getElementById(id);
+ by('sPrint').onclick=()=>window.print();
+ for(const id of ['sAssets','sProfit'])by(id).onclick=()=>{by('sProfit').setAttribute('aria-pressed',id==='sProfit');by('sAssets').setAttribute('aria-pressed',id==='sAssets');renderStudy()};
+ by('company').addEventListener('change',renderStudy);
+}
+function renderStudy(){
+ const by=id=>document.getElementById(id);
+ if(!by('study')||by('study').hidden)return;
+ const fin=by('sProfit').getAttribute('aria-pressed')==='true', years=state.years;
+ const fields=[1100,1200,1600,1300,1500,1210,1230,1250].map(c=>['start'+c,'На 31.12.'+(Number(years[0])-1)+' · стр. '+c]);
+ if(!fin)for(const y of years)fields.push(['mat'+y,'Материальные затраты · '+y],['long'+y,'Средняя ДЗ свыше года · '+y]);
+ const key='study-v1-'+JSON.stringify([state.company,years]);
+ let extra={};try{extra=JSON.parse(localStorage.getItem(key))||{}}catch{}
+ by('sFields').innerHTML=fields.map(([k,n])=>'<label>'+esc(n)+'<input type="number" step="any" data-extra="'+esc(k)+'" value="'+esc(extra[k]??'')+'"></label>').join('');
+ const draw=()=>{by('studyText').innerHTML=studyReport(fin,extra)};
+ by('sFields').oninput=e=>{const el=e.target;if(!el.dataset.extra)return;extra[el.dataset.extra]=Number.isFinite(el.valueAsNumber)?el.valueAsNumber:null;try{localStorage.setItem(key,JSON.stringify(extra))}catch{}draw()};
+ draw();
+}
