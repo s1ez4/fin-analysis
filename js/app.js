@@ -69,18 +69,23 @@ function renderCtx(){
 
 /* ===================== Вкладки: «Анализ отчетности» / «Анализ финансовых результатов» ===================== */
 function showPane(p){
-  if (p!=='fr' && p!=='study') p='main';
+  if (p==='study') p='assets'; // совместимость со старой вкладкой
+  if (!['main','fr','assets','profit-study'].includes(p)) p='main';
+  const isStudy=p==='assets'||p==='profit-study';
   document.querySelectorAll('[data-pane]').forEach(el=>{
     if (el.closest('#mainTabs')) el.setAttribute('aria-selected', el.dataset.pane===p);
+    else if (el.id==='study') { el.hidden=!isStudy; el.dataset.report=p; }
     else el.hidden = el.dataset.pane!==p;
   });
   try{ localStorage.setItem('fua-pane', p); }catch(e){}
   // графики Chart.js не рисуются в скрытом блоке — перерисовываем при открытии вкладки
-  if (p==='main') drawCharts(); else if(p==='study')renderStudy(); else drawFrCharts();
+  if (p==='main') drawCharts(); else if(isStudy)renderStudy(); else drawFrCharts();
 }
 document.getElementById('mainTabs').addEventListener('click',e=>{
   const b=e.target.closest('button[data-pane]'); if(!b) return;
-  showPane(b.dataset.pane); window.scrollTo({top:0});
+  showPane(b.dataset.pane);
+  try{ history.replaceState(null,'','#'+b.dataset.pane); }catch(e){}
+  window.scrollTo({top:0});
 });
 
 /* ===================== Ключевые показатели в шапке ===================== */
@@ -1085,7 +1090,8 @@ document.getElementById('company').value=state.company||'';
 innIn.value=state.inn||''; updNalog();
 document.getElementById('revChart').checked = state.revChart!==false;
 refreshAll();
-showPane(location.hash==='#study'?'study':location.hash==='#fr' ? 'fr' : (()=>{ try{ return localStorage.getItem('fua-pane'); }catch(e){ return null; } })());
+const initialPane=location.hash.slice(1);
+showPane(['main','fr','study','assets','profit-study'].includes(initialPane)?initialPane:(()=>{ try{ return localStorage.getItem('fua-pane'); }catch(e){ return null; } })());
 (async()=>{
   if(!window.claude||!window.claude.use) { renderThumbs(); return; }
   try{ downloadsNs=await window.claude.use('downloads'); }catch(e){}
@@ -1098,15 +1104,15 @@ showPane(location.hash==='#study'?'study':location.hash==='#fr' ? 'fr' : (()=>{ 
 
 
 function setupStudy(){
- document.getElementById('mainTabs').insertAdjacentHTML('beforeend','<button role="tab" data-pane="study" aria-selected="false">Задания</button>');
+ document.getElementById('mainTabs').insertAdjacentHTML('beforeend','<button role="tab" data-pane="assets" aria-selected="false">Анализ активов</button><button role="tab" data-pane="profit-study" aria-selected="false">Анализ прибыли и рентабельности</button>');
  document.getElementById('fr').insertAdjacentHTML('afterend',`
  <section class="step" data-pane="study" id="study" hidden>
- <div class="row"><div class="tabs"><button id="sAssets" aria-pressed="true">1. Активы</button><button id="sProfit" aria-pressed="false">2. Финансовые результаты</button></div>
+ <div class="row">
  <button class="btn" id="sPrint">Печать / PDF</button></div>
  <details><summary>Остатки и пояснения ФНС · проверить данные</summary><p>Для исходных примеров суммы загружены из ГИР БО в тыс. руб. Поля можно оставить пустыми. Начальные остатки берутся из баланса на конец предыдущего года, затраты и сроки погашения задолженности — из пояснений к отчётности. Значения сохраняются в этом браузере.</p><div id="sFields"></div></details>
  <article id="studyText"></article></section>
  <style>
- #mainTabs{flex-wrap:wrap} #study .tabs{flex-wrap:wrap} #study .tabs [aria-pressed=true]{background:#17665f;color:white}
+ #mainTabs{flex-wrap:wrap}
  #study details{margin:18px 0} #study summary{cursor:pointer} #sFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px} #sFields input{display:block;width:100%;padding:7px}
  #studyText{line-height:1.55;overflow-wrap:anywhere} #studyText h3{margin:26px 0 12px} #studyText p{max-width:92ch;margin:12px 0;white-space:pre-line} #studyText a{color:#39afa5} #studyText .scroll{overflow:auto} #studyText td,#studyText th{padding:7px}
  .studyplot{max-width:760px;margin:20px auto;padding:14px;border:1px solid #87999966;border-radius:10px;break-inside:avoid}
@@ -1122,13 +1128,12 @@ function setupStudy(){
  </style>`);
  const by=id=>document.getElementById(id);
  by('sPrint').onclick=()=>window.print();
- for(const id of ['sAssets','sProfit'])by(id).onclick=()=>{by('sProfit').setAttribute('aria-pressed',id==='sProfit');by('sAssets').setAttribute('aria-pressed',id==='sAssets');renderStudy()};
  by('company').addEventListener('change',renderStudy);
 }
 function renderStudy(){
  const by=id=>document.getElementById(id);
  if(!by('study')||by('study').hidden)return;
- const fin=by('sProfit').getAttribute('aria-pressed')==='true', years=state.years;
+ const fin=by('study').dataset.report==='profit-study', years=state.years;
  const fields=[1100,1200,1600,1300,1500,1210,1230,1250].map(c=>['start'+c,'На 31.12.'+(Number(years[0])-1)+' · стр. '+c]);
  if(!fin)for(const y of years)fields.push(['mat'+y,'Материальные затраты · '+y],['long'+y,'Средняя ДЗ свыше года · '+y]);
  const key=(officialExample()?'study-fns-':'study-v1-')+JSON.stringify([state.company,years]);
